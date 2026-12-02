@@ -1,0 +1,310 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsernameKey(key) {
+      return key is string && key.size() >= 3 && key.size() <= 20 && key.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 20 && name.matches('^[a-zA-Z0-9_]{3,20}$');
+    }
+
+    function isValidCarId(carId) {
+      return carId is string && carId.size() >= 1 && carId.size() <= 32 &&
+        carId in ['civic_pulse', 'viper_gt', 'iron_fang', 'apex_formula', 'obsidian_x', 'quantum_valkyrie'];
+    }
+
+    function isValidCarUpgrade(u) {
+      return u is map &&
+        u.keys().hasAll(['speed', 'health', 'armor', 'nitro', 'rocket']) &&
+        u.keys().hasOnly(['speed', 'health', 'armor', 'nitro', 'rocket']) &&
+        u.speed is int && u.speed >= 0 && u.speed <= 5 &&
+        u.health is int && u.health >= 0 && u.health <= 5 &&
+        u.armor is int && u.armor >= 0 && u.armor <= 5 &&
+        u.nitro is int && u.nitro >= 0 && u.nitro <= 5 &&
+        u.rocket is int && u.rocket >= 0 && u.rocket <= 5;
+    }
+
+    function isValidUpgradesMap(m) {
+      return m is map &&
+        m.size() >= 1 && m.size() <= 6 &&
+        m.keys().hasOnly(['civic_pulse', 'viper_gt', 'iron_fang', 'apex_formula', 'obsidian_x', 'quantum_valkyrie']) &&
+        (!('civic_pulse' in m) || isValidCarUpgrade(m.civic_pulse)) &&
+        (!('viper_gt' in m) || isValidCarUpgrade(m.viper_gt)) &&
+        (!('iron_fang' in m) || isValidCarUpgrade(m.iron_fang)) &&
+        (!('apex_formula' in m) || isValidCarUpgrade(m.apex_formula)) &&
+        (!('obsidian_x' in m) || isValidCarUpgrade(m.obsidian_x)) &&
+        (!('quantum_valkyrie' in m) || isValidCarUpgrade(m.quantum_valkyrie));
+    }
+
+    function isValidStats(s) {
+      return s is map &&
+        s.keys().hasAll(['totalRuns', 'totalDistance', 'totalDestroyed', 'totalCoinsEarned', 'rocketsFired']) &&
+        s.keys().hasOnly(['totalRuns', 'totalDistance', 'totalDestroyed', 'totalCoinsEarned', 'rocketsFired']) &&
+        s.totalRuns is int && s.totalRuns >= 0 && s.totalRuns <= 1000000 &&
+        s.totalDistance is int && s.totalDistance >= 0 && s.totalDistance <= 1000000000 &&
+        s.totalDestroyed is int && s.totalDestroyed >= 0 && s.totalDestroyed <= 10000000 &&
+        s.totalCoinsEarned is int && s.totalCoinsEarned >= 0 && s.totalCoinsEarned <= 1000000000 &&
+        s.rocketsFired is int && s.rocketsFired >= 0 && s.rocketsFired <= 10000000;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+          'uid', 'playerCode', 'username', 'photoURL', 'coins', 'currentLevel',
+          'highestLevel', 'highestScore', 'bestDistance', 'ownedCars', 'selectedCar',
+          'upgrades', 'savedRockets', 'dailyStreak', 'lastDailyClaim', 'stats',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'playerCode', 'username', 'photoURL', 'coins', 'currentLevel',
+          'highestLevel', 'highestScore', 'bestDistance', 'ownedCars', 'selectedCar',
+          'upgrades', 'savedRockets', 'dailyStreak', 'lastDailyClaim', 'stats',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.playerCode is string && data.playerCode.size() >= 9 && data.playerCode.size() <= 20 &&
+        data.playerCode.matches('^NF-[A-Z0-9]{6,12}$') &&
+        isValidUsername(data.username) &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.coins is int && data.coins >= 0 && data.coins <= 100000000 &&
+        data.currentLevel is int && data.currentLevel >= 1 && data.currentLevel <= 10000 &&
+        data.highestLevel is int && data.highestLevel >= data.currentLevel && data.highestLevel <= 10000 &&
+        data.highestScore is int && data.highestScore >= 0 && data.highestScore <= 1000000000 &&
+        data.bestDistance is int && data.bestDistance >= 0 && data.bestDistance <= 100000000 &&
+        data.ownedCars is list && data.ownedCars.size() >= 1 && data.ownedCars.size() <= 6 &&
+        data.ownedCars[0] is string &&
+        data.ownedCars.hasOnly(['civic_pulse', 'viper_gt', 'iron_fang', 'apex_formula', 'obsidian_x', 'quantum_valkyrie']) &&
+        isValidCarId(data.selectedCar) &&
+        data.selectedCar in data.ownedCars &&
+        isValidUpgradesMap(data.upgrades) &&
+        data.savedRockets is int && data.savedRockets >= 0 && data.savedRockets <= 20 &&
+        data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 3650 &&
+        data.lastDailyClaim is string && data.lastDailyClaim.size() <= 16 &&
+        isValidStats(data.stats) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameReservation(data) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidUsername(data.username) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'photoURL', 'highestLevel', 'highestScore',
+          'bestDistance', 'selectedCar', 'isPublic', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'photoURL', 'highestLevel', 'highestScore',
+          'bestDistance', 'selectedCar', 'isPublic', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidUsername(data.username) &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.highestLevel is int && data.highestLevel >= 1 && data.highestLevel <= 10000 &&
+        data.highestScore is int && data.highestScore >= 0 && data.highestScore <= 1000000000 &&
+        data.bestDistance is int && data.bestDistance >= 0 && data.bestDistance <= 100000000 &&
+        isValidCarId(data.selectedCar) &&
+        data.isPublic is bool && data.isPublic == true &&
+        data.updatedAt is timestamp;
+    }
+
+    function immutablePlayerFieldsUnchanged() {
+      return incoming().uid == existing().uid &&
+        incoming().playerCode == existing().playerCode &&
+        incoming().username == existing().username &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // --- Collection: /players/{userId} (Strictly Private Owner-Only) ---
+    match /players/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow delete: if false;
+
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidPlayer(incoming()) &&
+        incoming().coins == 250 &&
+        incoming().currentLevel == 1 &&
+        incoming().highestLevel == 1 &&
+        incoming().highestScore == 0 &&
+        incoming().bestDistance == 0 &&
+        incoming().ownedCars.size() == 1 &&
+        incoming().ownedCars[0] == 'civic_pulse' &&
+        incoming().selectedCar == 'civic_pulse' &&
+        incoming().savedRockets == 1 &&
+        incoming().dailyStreak == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/leaderboard/$(userId)) &&
+        existsAfter(/databases/$(database)/documents/usernames/$(incoming().username.lower()));
+
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidPlayer(incoming()) &&
+        immutablePlayerFieldsUnchanged() &&
+        (
+          // Action 1: Record Highway Run Outcome (bounded coins, +0 or +1 level, atomic leaderboard sync)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'currentLevel', 'highestLevel', 'highestScore',
+              'bestDistance', 'savedRockets', 'stats', 'updatedAt'
+            ]) &&
+            incoming().coins >= existing().coins &&
+            incoming().coins <= existing().coins + 20000 &&
+            incoming().currentLevel >= existing().currentLevel &&
+            incoming().currentLevel <= existing().currentLevel + 1 &&
+            incoming().highestLevel >= existing().highestLevel &&
+            incoming().highestScore >= existing().highestScore &&
+            incoming().bestDistance >= existing().bestDistance &&
+            incoming().stats.totalRuns == existing().stats.totalRuns + 1 &&
+            getAfter(/databases/$(database)/documents/leaderboard/$(userId)).data.highestLevel == incoming().highestLevel &&
+            getAfter(/databases/$(database)/documents/leaderboard/$(userId)).data.highestScore == incoming().highestScore
+          ) ||
+          // Action 2: Purchase Vehicle from Car Shop (coins strictly decrease, +1 car, atomic leaderboard sync)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'ownedCars', 'selectedCar', 'upgrades', 'updatedAt'
+            ]) &&
+            incoming().coins < existing().coins &&
+            incoming().ownedCars.size() == existing().ownedCars.size() + 1 &&
+            incoming().ownedCars.hasAll(existing().ownedCars) &&
+            getAfter(/databases/$(database)/documents/leaderboard/$(userId)).data.selectedCar == incoming().selectedCar
+          ) ||
+          // Action 3: Equip Owned Vehicle (atomic leaderboard sync)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'selectedCar', 'updatedAt'
+            ]) &&
+            incoming().selectedCar in existing().ownedCars &&
+            getAfter(/databases/$(database)/documents/leaderboard/$(userId)).data.selectedCar == incoming().selectedCar
+          ) ||
+          // Action 4: Upgrade Owned Vehicle Stat (coins strictly decrease, bounded 0..5 levels)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'upgrades', 'updatedAt'
+            ]) &&
+            incoming().coins < existing().coins
+          ) ||
+          // Action 5: Claim Daily Login Bonus (distinct UTC date, bounded <= 1000 coins)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'dailyStreak', 'lastDailyClaim', 'stats', 'updatedAt'
+            ]) &&
+            incoming().lastDailyClaim != existing().lastDailyClaim &&
+            incoming().lastDailyClaim.size() == 10 &&
+            incoming().lastDailyClaim.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+            incoming().coins > existing().coins &&
+            incoming().coins <= existing().coins + 1000 &&
+            incoming().dailyStreak >= 1 &&
+            incoming().dailyStreak <= existing().dailyStreak + 1
+          )
+        );
+    }
+
+    // --- Collection: /usernames/{usernameLower} (Unique Handle Registry) ---
+    match /usernames/{usernameLower} {
+      allow get: if isSignedIn() && isValidUsernameKey(usernameLower);
+      allow list: if false;
+      allow update: if false;
+      allow delete: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidUsernameKey(usernameLower) &&
+        isValidUsernameReservation(incoming()) &&
+        incoming().username.lower() == usernameLower &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/players/$(request.auth.uid));
+    }
+
+    // --- Collection: /leaderboard/{userId} (PII-Free Public Global Top 15) ---
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().isPublic == true;
+      allow list: if isSignedIn() &&
+        request.query.limit <= 15 &&
+        (resource.data.highestLevel >= 1 || resource.data.highestScore >= 0);
+      allow delete: if false;
+
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().highestLevel == 1 &&
+        incoming().highestScore == 0 &&
+        incoming().bestDistance == 0 &&
+        incoming().updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/players/$(userId)).data.username == incoming().username;
+
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().username == existing().username &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Sync Run Records with Player Profile
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'highestLevel', 'highestScore', 'bestDistance', 'selectedCar', 'updatedAt'
+            ]) &&
+            incoming().highestLevel >= existing().highestLevel &&
+            incoming().highestScore >= existing().highestScore &&
+            incoming().bestDistance >= existing().bestDistance &&
+            getAfter(/databases/$(database)/documents/players/$(userId)).data.highestLevel == incoming().highestLevel &&
+            getAfter(/databases/$(database)/documents/players/$(userId)).data.highestScore == incoming().highestScore &&
+            getAfter(/databases/$(database)/documents/players/$(userId)).data.bestDistance == incoming().bestDistance
+          ) ||
+          // Action 2: Sync Selected Car Change
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'selectedCar', 'updatedAt'
+            ]) &&
+            getAfter(/databases/$(database)/documents/players/$(userId)).data.selectedCar == incoming().selectedCar
+          )
+        );
+    }
+  }
+}

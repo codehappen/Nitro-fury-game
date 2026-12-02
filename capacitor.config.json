@@ -1,0 +1,15 @@
+{
+  "appId": "com.nitrofury.highwaybattle",
+  "appName": "Nitro Fury",
+  "webDir": "dist",
+  "backgroundColor": "#090D16",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#090D16",
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

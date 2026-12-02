@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated player account storing private progression, coins, unlocked cars, upgrades, daily streak, and lifetime statistics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "playerCode": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^NF-[A-Z0-9]{6,12}$",
+          "description": "Auto-generated unique player identifier."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]{3,20}$",
+          "description": "Unique display handle chosen by the player."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Google account profile picture URL."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current coin balance available for purchases and upgrades."
+        },
+        "currentLevel": {
+          "type": "integer",
+          "description": "Active level that the player resumes on after crashing or completing a level."
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest level unlocked by the player."
+        },
+        "highestScore": {
+          "type": "integer",
+          "description": "All-time highest single-run score."
+        },
+        "bestDistance": {
+          "type": "integer",
+          "description": "All-time longest single-run distance in meters."
+        },
+        "ownedCars": {
+          "type": "array",
+          "description": "Bounded list of purchased car IDs."
+        },
+        "selectedCar": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Currently equipped car ID."
+        },
+        "upgrades": {
+          "type": "object",
+          "description": "Per-car upgrade levels for speed, health, armor, nitro, and rocket capacity."
+        },
+        "savedRockets": {
+          "type": "integer",
+          "description": "Rocket ammunition stockpile persisted across sessions."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Consecutive daily login claim streak."
+        },
+        "lastDailyClaim": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "UTC date string YYYY-MM-DD of the most recent daily reward claim."
+        },
+        "stats": {
+          "type": "object",
+          "description": "Cumulative career racing statistics."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "playerCode",
+        "username",
+        "photoURL",
+        "coins",
+        "currentLevel",
+        "highestLevel",
+        "highestScore",
+        "bestDistance",
+        "ownedCars",
+        "selectedCar",
+        "upgrades",
+        "savedRockets",
+        "dailyStreak",
+        "lastDailyClaim",
+        "stats",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Registry mapping lowercase usernames to owner UIDs to guarantee global uniqueness.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]{3,20}$",
+          "description": "Original-case username."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of reservation."
+        }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public, PII-free projection of player racing records for the global Top 15 leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]{3,20}$",
+          "description": "Public player username."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Public avatar image URL."
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest level reached."
+        },
+        "highestScore": {
+          "type": "integer",
+          "description": "Highest single-run score."
+        },
+        "bestDistance": {
+          "type": "integer",
+          "description": "Longest single-run distance in meters."
+        },
+        "selectedCar": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Equipped vehicle ID."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibility flag explicitly enforced in Firestore list queries."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest leaderboard sync."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "photoURL",
+        "highestLevel",
+        "highestScore",
+        "bestDistance",
+        "selectedCar",
+        "isPublic",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player progression, wallet, garage, and statistics isolated strictly to the authenticated owner."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Global unique username claims mapped by lowercase handle."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "PII-free public racing rankings queried for the Global Top 15 leaderboard."
+    }
+  }
+}

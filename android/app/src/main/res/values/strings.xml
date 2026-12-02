@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nitro Fury</string>
+    <string name="title_activity_main">Nitro Fury</string>
+    <string name="package_name">com.nitrofury.highwaybattle</string>
+    <string name="custom_url_scheme">com.nitrofury.highwaybattle</string>
+</resources>
